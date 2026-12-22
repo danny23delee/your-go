@@ -1,0 +1,14 @@
+{
+  // Cloudflare reads this when it deploys worker.js from GitHub.
+  // Everything here is safe to be public. SIGNING_SECRET is added in the dashboard instead.
+  "name": "yourgo",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "yourgo" }],
+  "vars": {
+    "SUPABASE_URL": "https://gtsfayealmypqtomuwso.supabase.co",
+    "SUPABASE_KEY": "YOUR-PUBLISHABLE-KEY",
+    "ALLOWED_ORIGIN": "https://danny23delee.github.io"
+  }
+}

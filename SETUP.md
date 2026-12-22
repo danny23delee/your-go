@@ -11,19 +11,12 @@ Menu names may differ slightly from what you see on screen.
 
 ## 2. Cloudflare (videos)
 1. At dash.cloudflare.com, open **R2** and create a bucket called `yourgo`. Leave public access off.
-2. Open **Workers**, create a Worker called `yourgo` from the Hello World template, and deploy it.
-3. Choose **Edit code**, replace everything with `worker.js`, and deploy again.
-4. In the Worker's **Settings**, add an R2 bucket binding named `BUCKET`, pointing at `yourgo`.
-5. In the same place, add these variables:
-
-| Name | Type | Value |
-|---|---|---|
-| `SUPABASE_URL` | Text | Project URL, no trailing slash |
-| `SUPABASE_KEY` | Text | Publishable key |
-| `ALLOWED_ORIGIN` | Text | `https://YOURNAME.github.io` (no path, no trailing slash) |
-| `SIGNING_SECRET` | Secret | A long random password. Don't share it or commit it |
-
-6. Deploy, and copy the Worker's `https://….workers.dev` address.
+2. Under **Workers & Pages**, select **Create application** and import this GitHub repo. Name the Worker `yourgo`,
+   leave the build command empty, keep the deploy command as `npx wrangler deploy`, and deploy.
+   The bucket and settings come from `wrangler.jsonc`. If your bucket isn't called `yourgo`, change `bucket_name` there first.
+3. Open the Worker, then **Settings > Variables and Secrets > Add**. Choose type **Secret**, name it `SIGNING_SECRET`,
+   enter a long random password as the value, and select **Deploy**. Don't share it or commit it.
+4. Copy the Worker's `https://….workers.dev` address.
 
 ## 3. GitHub Pages (the app)
 1. Fill in the three `CONFIG` values at the top of `index.html`. These are all safe to be public.
