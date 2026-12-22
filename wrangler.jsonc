@@ -8,7 +8,7 @@
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "yourgo" }],
   "vars": {
     "SUPABASE_URL": "https://gtsfayealmypqtomuwso.supabase.co",
-    "SUPABASE_KEY": "YOUR-PUBLISHABLE-KEY",
+    "SUPABASE_KEY": "sb_publishable_YR4g6zgXHMLBu8LFYXsBmQ_ABIJ318r",
     "ALLOWED_ORIGIN": "https://danny23delee.github.io"
   }
 }
