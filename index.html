@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Go</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Your Go">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<script>
+/* ============ FILL THESE IN ============ */
+const CONFIG = {
+  SUPABASE_URL: 'https://YOUR-PROJECT.supabase.co',
+  SUPABASE_KEY: 'YOUR-PUBLISHABLE-KEY',      // safe to be public
+  WORKER_URL:   'https://YOUR-WORKER.workers.dev',
+  MAX_CLIP_SECONDS: 60,
+  MAX_VLOG_SECONDS: 300,
+};
+/* ======================================= */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root { --ink:#17172b; --go:#7cc7f5; --paper:#fff; --soft:rgba(23,23,43,.09); }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { margin:0; min-height:100%; }
+body { background:var(--go); color:var(--ink); transition:background .4s;
+  font:500 17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif; }
+main { max-width:520px; margin:0 auto; min-height:100dvh; display:flex; flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 24px); }
+h1 { font-size:clamp(56px,19vw,96px); line-height:.9; letter-spacing:-.045em; font-weight:900; margin:0;
+  overflow-wrap:anywhere; }
+h2 { font-size:22px; font-weight:800; margin:0 0 12px; letter-spacing:-.01em; }
+p { margin:0; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:12px; font-weight:700; min-height:44px; }
+.hero { padding:36px 0 28px; display:grid; gap:18px; }
+.lead { font-size:20px; font-weight:600; max-width:24ch; }
+button,input { font:inherit; color:inherit; }
+button { border:0; background:none; min-height:44px; padding:0 4px; font-weight:800; cursor:pointer; }
+button:disabled { opacity:.45; }
+button:focus-visible,input:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+.main { background:var(--ink); color:#fff; border-radius:18px; min-height:60px; width:100%; font-size:20px; padding:0 20px; }
+.second { background:var(--soft); border-radius:18px; min-height:52px; width:100%; padding:0 16px; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.stack { display:grid; gap:10px; }
+label { display:grid; gap:6px; font-weight:700; }
+input { width:100%; min-height:54px; border:2px solid var(--ink); border-radius:14px; background:var(--paper); padding:0 14px; }
+.sheet { background:var(--paper); border-radius:26px; padding:20px; margin-top:auto; }
+.row { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; text-align:left; padding:8px 0; font-weight:600; }
+.row + .row { border-top:1px solid var(--soft); }
+.row b { display:block; font-weight:800; }
+.row small { font-size:15px; opacity:.7; }
+.row .end { margin-left:auto; white-space:nowrap; }
+.dot { flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-weight:900; color:var(--ink); }
+.code { font:800 24px/1 ui-monospace,Menlo,monospace; background:var(--soft); border-radius:14px; padding:18px; text-align:center;
+  user-select:all; -webkit-user-select:all; overflow-wrap:anywhere; }
+.bar { height:10px; border-radius:9px; background:var(--soft); overflow:hidden; }
+.bar i { display:block; height:100%; width:0; background:var(--ink); }
+#toast { position:fixed; z-index:50; left:20px; right:20px; bottom:calc(env(safe-area-inset-bottom) + 20px); max-width:480px; margin:auto;
+  background:var(--ink); color:#fff; border-radius:16px; padding:14px 18px; font-weight:700; border:2px solid #fff;
+  opacity:0; pointer-events:none; transition:opacity .2s; }
+#toast.on { opacity:1; }
+/* camera and player */
+.full { position:fixed; inset:0; z-index:20; background:#000; color:#fff; display:flex; flex-direction:column; }
+.full video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.full video.fit { object-fit:contain; }
+.flip { transform:scaleX(-1); }
+.over { position:relative; z-index:2; padding:calc(env(safe-area-inset-top) + 10px) 18px 24px; background:linear-gradient(rgba(0,0,0,.65),transparent); }
+.under { position:relative; z-index:2; margin-top:auto; padding:50px 18px calc(env(safe-area-inset-bottom) + 18px);
+  background:linear-gradient(transparent,rgba(0,0,0,.8)); display:grid; gap:12px; }
+.full button:focus-visible,.full input:focus-visible { outline-color:#fff; }
+.full .main { background:#fff; color:var(--ink); }
+.full .second { background:rgba(255,255,255,.22); }
+.shoot { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; justify-items:center; }
+.rec { width:84px; height:84px; border-radius:50%; border:5px solid #fff; padding:6px; }
+.rec i { display:block; width:100%; height:100%; border-radius:50%; background:#e3263a; transition:.2s; }
+.rec.on i { border-radius:12px; transform:scale(.55); }
+.clock { font-size:22px; font-variant-numeric:tabular-nums; font-weight:800; }
+.segs { display:flex; gap:4px; }
+.segs span { flex:1; height:4px; border-radius:4px; background:rgba(255,255,255,.35); overflow:hidden; }
+.segs i { display:block; height:100%; width:0; background:#fff; }
+.taps { position:absolute; inset:0; z-index:1; display:grid; grid-template-columns:1fr 1fr 1fr; }
+.taps button { height:100%; }
+.emoji { display:flex; gap:8px; }
+.emoji button { flex:1; background:rgba(255,255,255,.18); border-radius:14px; min-height:48px; padding:0; font-size:20px; }
+.emoji button.mine { background:#fff; color:var(--ink); }
+.talk { max-height:24vh; overflow:auto; display:grid; gap:6px; font-size:16px; }
+.talk p { overflow-wrap:anywhere; }
+.say { display:flex; gap:8px; }
+.say input { color:var(--ink); border-color:#fff; min-height:48px; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="layer"></div>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const COLOURS = ['#7cc7f5', '#ffc531', '#9bd770', '#f7a8cf', '#c6b3ff', '#ffa866'];
+const EMOJI = ['😂', '❤️', '🔥', '😮', '👏'];
+const $ = (s) => document.querySelector(s);
+const app = $('#app'), layer = $('#layer');
+const S = { user: null, name: '', group: null, members: [], today: null, days: [], clips: [], reactions: [], up: null };
+let sb;
+
+/* ---------- small helpers ---------- */
+// Everything typed by a person goes in as text, never as HTML.
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el[k.toLowerCase()] = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k in el && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter((x) => x != null && x !== false));
+  return el;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 4500);
+}
+const must = ({ data, error }) => { if (error) throw error; return data; };
+// Runs a button's action, blocking double taps and showing any error.
+const act = (fn) => async (e) => {
+  e?.preventDefault?.();
+  const b = e?.submitter || e?.currentTarget;
+  if (b) b.disabled = true;
+  try { await fn(e); } catch (err) { toast(err.message || 'Something went wrong'); }
+  finally { if (b) b.disabled = false; }
+};
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const member = (id) => S.members.find((m) => m.user_id === id);
+const nameOf = (id) => member(id)?.profiles?.name || 'Someone';
+const colourOf = (id) => COLOURS[(member(id)?.position ?? 0) % COLOURS.length];
+const clipsFor = (day) => S.clips.filter((c) => c.day === day);
+const total = (clips) => clips.reduce((n, c) => n + Number(c.seconds), 0);
+const dayName = (d) => new Date(d + 'T12:00').toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'short' });
+function left() {
+  const m = Math.max(0, Math.floor((new Date(S.today.deadline) - Date.now()) / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`;
+}
+const show = (colour, ...kids) => {
+  document.body.style.background = colour;
+  app.replaceChildren(...kids.flat().filter(Boolean));
+};
+
+/* ---------- video storage ---------- */
+async function token() {
+  const { session } = must(await sb.auth.getSession());
+  if (!session) throw new Error('Please sign in again');
+  return 'Bearer ' + session.access_token;
+}
+async function store(path, method, body) {
+  const res = await fetch(CONFIG.WORKER_URL + path, {
+    method, body: body && JSON.stringify(body),
+    headers: { Authorization: await token(), 'Content-Type': 'application/json' },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not reach video storage');
+  return data;
+}
+async function sendFile(blob, onProgress) {
+  const auth = await token();
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', `${CONFIG.WORKER_URL}/upload/${S.group.id}`);
+    x.setRequestHeader('Authorization', auth);
+    x.setRequestHeader('Content-Type', blob.type || 'video/mp4');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onerror = () => no(new Error('The upload dropped. Check your signal and retry.'));
+    x.onload = () => {
+      let r = {}; try { r = JSON.parse(x.responseText); } catch {}
+      x.status < 300 && r.key ? ok(r.key) : no(new Error(r.error || 'The upload failed'));
+    };
+    x.send(blob);
+  });
+}
+
+/* ---------- sign in and joining ---------- */
+function viewAuth(mode = 'up') {
+  const isNew = mode === 'up';
+  show(COLOURS[0],
+    h('div', { className: 'hero' }, h('h1', {}, 'Your', h('br'), 'Go'),
+      h('p', { className: 'lead' }, 'Three surprise days a week, one of you films it. The rest of you watch.')),
+    h('form', { className: 'sheet stack', onsubmit: act(async (e) => {
+      const f = new FormData(e.target);
+      const creds = { email: f.get('email').trim(), password: f.get('password') };
+      if (isNew) {
+        const { session } = must(await sb.auth.signUp(creds));
+        if (!session) throw new Error('Account made, but email confirmation is on. Turn it off in Supabase.');
+      } else must(await sb.auth.signInWithPassword(creds));
+      await start();
+    }) },
+      h('label', {}, 'Email', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true })),
+      h('label', {}, 'Password', h('input', { name: 'password', type: 'password', minLength: 8, required: true,
+        autocomplete: isNew ? 'new-password' : 'current-password' })),
+      h('button', { className: 'main' }, isNew ? 'Create account' : 'Sign in'),
+      h('button', { type: 'button', onclick: () => viewAuth(isNew ? 'in' : 'up') },
+        isNew ? 'I already have an account' : 'I need an account')));
+}
+function viewName() {
+  show(COLOURS[1],
+    h('div', { className: 'hero' }, h('h1', {}, 'Who’s this?')),
+    h('form', { className: 'sheet stack', onsubmit: act(async (e) => {
+      const name = new FormData(e.target).get('name').trim();
+      if (!name) throw new Error('Type a name first');
+      must(await sb.from('profiles').upsert({ id: S.user.id, name }));
+      await start();
+    }) },
+      h('label', {}, 'First name or nickname', h('input', { name: 'name', maxLength: 24, required: true, autocomplete: 'given-name' })),
+      h('button', { className: 'main' }, 'Continue')));
+}
+function viewGroup() {
+  const code = new URLSearchParams(location.hash.slice(1)).get('join') || '';
+  show(COLOURS[2],
+    h('div', { className: 'hero' }, h('h1', {}, 'Find your lot')),
+    h('div', { className: 'sheet stack' },
+      h('form', { className: 'stack', onsubmit: act(async (e) => {
+        must(await sb.rpc('join_group', { p_code: new FormData(e.target).get('code') }));
+        history.replaceState(null, '', location.pathname);
+        await start();
+      }) },
+        h('label', {}, 'Invite code', h('input', { name: 'code', value: code, required: true, autocapitalize: 'none', autocomplete: 'off', spellcheck: false })),
+        h('button', { className: 'main' }, 'Join group')),
+      h('form', { className: 'stack', style: 'margin-top:18px', onsubmit: act(async (e) => {
+        must(await sb.rpc('create_group', { p_name: new FormData(e.target).get('name').trim() }));
+        await start();
+      }) },
+        h('label', {}, 'Or start a new group', h('input', { name: 'name', placeholder: 'Group name', maxLength: 40, required: true })),
+        h('button', { className: 'second' }, 'Create group'))));
+}
+
+/* ---------- home ---------- */
+async function load() {
+  const g = S.group.id;
+  S.today = must(await sb.rpc('today', { g }));
+  const [members, days, clips, reactions] = await Promise.all([
+    sb.from('members').select('user_id,position,profiles(name)').eq('group_id', g).order('position'),
+    sb.from('days').select('day,vlogger_id,posted_at').eq('group_id', g).order('day', { ascending: false }).limit(400),
+    sb.from('clips').select('id,day,seconds').eq('group_id', g).order('created_at', { ascending: false }).limit(1000),
+    sb.from('reactions').select('day,user_id,emoji').eq('group_id', g).limit(1000),
+  ]);
+  S.members = must(members); S.days = must(days); S.clips = must(clips).reverse(); S.reactions = must(reactions);
+}
+async function refresh() {
+  if (!S.group) return;
+  await load();
+  if (!layer.firstChild) viewHome();
+}
+const invite = () => {
+  const text = `Join ${S.group.name} on Your Go. Open this in Safari, tap Share, then Add to Home Screen. Invite code: ${S.group.invite_code}`;
+  const url = `${location.origin}${location.pathname}#join=${S.group.invite_code}`;
+  if (navigator.share) return navigator.share({ text, url }).catch(() => {});
+  return navigator.clipboard.writeText(`${text}\n${url}`).then(() => toast('Invite copied'));
+};
+function viewHome() {
+  const t = S.today, mine = t.vlogger_id === S.user.id, clips = clipsFor(t.day);
+  const top = h('div', { className: 'top' }, h('span', {}, S.group.name),
+    h('button', { onclick: act(invite) }, 'Invite'));
+  let hero;
+
+  if (S.members.length > 1 && !t.vlogger_id) {
+    hero = h('div', { className: 'hero' }, h('h1', {}, 'Day off'),
+      h('p', { className: 'lead' }, `Nobody’s up today. There are ${S.group.days_per_week} surprise days a week, so check back tomorrow.`));
+  } else if (!t.vlogger_id) {
+    hero = h('div', { className: 'hero' }, h('h1', {}, 'Just you'),
+      h('p', { className: 'lead' }, 'Surprise days start once a friend joins.'),
+      h('div', { className: 'code' }, S.group.invite_code),
+      h('button', { className: 'main', onclick: act(invite) }, 'Send invite'));
+  } else if (mine && !t.posted_at) {
+    const secs = total(clips);
+    hero = h('div', { className: 'hero' }, h('h1', {}, 'Your go'),
+      h('p', { className: 'lead' }, clips.length
+        ? `${clips.length} clip${clips.length > 1 ? 's' : ''}, ${mmss(secs)} so far. ${left()}.`
+        : `Film bits of your day, then post it. ${left()}.`),
+      S.up ? uploadBox() : h('div', { className: 'stack' },
+        h('button', { className: 'main', disabled: secs >= CONFIG.MAX_VLOG_SECONDS, onclick: act(openCamera) }, 'Film a clip'),
+        h('button', { className: 'second', disabled: secs >= CONFIG.MAX_VLOG_SECONDS, onclick: pickFile }, 'Add from Photos'),
+        clips.length > 0 && h('div', { className: 'pair' },
+          h('button', { className: 'second', onclick: act(() => openPlayer(t.day)) }, 'Watch back'),
+          h('button', { className: 'second', onclick: act(async () => {
+            if (!confirm('Post today’s vlog? You can’t add clips after this.')) return;
+            must(await sb.rpc('post_vlog', { g: S.group.id })); await refresh(); toast('Posted');
+          }) }, 'Post vlog'))),
+      clips.length > 0 && h('div', {}, clips.map((c, i) => h('div', { className: 'row' },
+        h('span', {}, `Clip ${i + 1}, ${mmss(c.seconds)}`),
+        h('button', { className: 'end', 'aria-label': `Delete clip ${i + 1}`, onclick: act(async () => {
+          if (!confirm(`Delete clip ${i + 1}?`)) return;
+          await store('/clip/' + c.id, 'DELETE'); await refresh();
+        }) }, 'Delete')))));
+  } else {
+    const who = mine ? 'You' : nameOf(t.vlogger_id);
+    const ready = t.posted_at && clips.length;
+    hero = h('div', { className: 'hero' },
+      h('h1', {}, mine ? 'You’re up' : `${who}’s go`),
+      h('p', { className: 'lead' }, ready ? `Today’s vlog is in. ${mmss(total(clips))} long.`
+        : t.posted_at ? 'Today’s vlog was deleted.' : `Nothing posted yet. ${left()}.`),
+      ready ? h('button', { className: 'main', onclick: act(() => openPlayer(t.day)) }, 'Watch') : null);
+  }
+
+  const past = S.days.filter((d) => d.day !== t.day);
+  show(t.vlogger_id ? colourOf(t.vlogger_id) : COLOURS[0], top, hero,
+    h('section', { className: 'sheet' },
+      h('h2', {}, 'Before today'),
+      past.length ? past.map((d) => {
+        const c = clipsFor(d.day), r = S.reactions.filter((x) => x.day === d.day).map((x) => x.emoji);
+        return h('button', { className: 'row', disabled: !c.length, onclick: act(() => openPlayer(d.day)) },
+          h('span', { className: 'dot', style: `background:${colourOf(d.vlogger_id)}` }, [...nameOf(d.vlogger_id)][0]),
+          h('span', {}, h('b', {}, nameOf(d.vlogger_id)), h('small', {}, dayName(d.day))),
+          h('span', { className: 'end' }, c.length ? [...new Set(r)].join('') + ' ' + mmss(total(c)) : 'Missed'));
+      }) : h('p', {}, 'Past vlogs will be kept here.'),
+      h('button', { style: 'margin-top:14px', onclick: act(async () => {
+        if (!confirm('Sign out?')) return;
+        await sb.auth.signOut(); location.reload();
+      }) }, 'Sign out')));
+}
+
+/* ---------- adding clips ---------- */
+function uploadBox() {
+  const u = S.up;
+  if (u.error) return h('div', { className: 'stack' }, h('p', { style: 'font-weight:800' }, u.error),
+    h('button', { className: 'main', onclick: () => upload(u.blob, u.seconds) }, 'Retry upload'),
+    h('div', { className: 'pair' },
+      h('button', { className: 'second', onclick: act(saveClip) }, 'Save to phone'),
+      h('button', { className: 'second', onclick: () => {
+        if (confirm('Throw this clip away?')) { S.up = null; viewHome(); }
+      } }, 'Discard')));
+  return h('div', { className: 'stack' }, h('p', { style: 'font-weight:800' }, 'Uploading. Keep the app open.'),
+    h('div', { className: 'bar' }, h('i', { id: 'prog', style: `width:${u.done * 100}%` })));
+}
+async function saveClip() {
+  const { blob } = S.up;
+  const file = new File([blob], `clip.${blob.type.includes('webm') ? 'webm' : 'mp4'}`, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+  const a = h('a', { href: URL.createObjectURL(blob), download: file.name }); a.click();
+}
+async function upload(blob, seconds) {
+  S.up = { blob, seconds, done: 0, key: S.up?.blob === blob ? S.up.key : null };
+  viewHome();
+  try {
+    // If only the last step failed, a retry doesn't send the video again.
+    S.up.key ||= await sendFile(blob, (p) => { S.up.done = p; const i = $('#prog'); if (i) i.style.width = p * 100 + '%'; });
+    const [group_id, day] = S.up.key.split('/');
+    must(await sb.from('clips').insert({ group_id, day, user_id: S.user.id, key: S.up.key, seconds: Math.round(seconds * 10) / 10 }));
+    S.up = null;
+    await refresh();
+  } catch (e) {
+    if (S.up) S.up.error = e.message || 'The upload failed';
+    else toast(e.message);
+    if (!layer.firstChild) viewHome();
+  }
+}
+function pickFile() {
+  const input = h('input', { type: 'file', accept: 'video/*' });
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 95 * 1024 * 1024) return toast('That video is over 95 MB. Trim it in Photos first.');
+    const v = h('video', { preload: 'metadata', muted: true, playsInline: true });
+    const url = URL.createObjectURL(file);
+    v.onerror = () => { URL.revokeObjectURL(url); toast('That video couldn’t be read.'); };
+    v.onloadedmetadata = () => {
+      const s = Number.isFinite(v.duration) ? v.duration : 0;
+      URL.revokeObjectURL(url);
+      const room = CONFIG.MAX_VLOG_SECONDS - total(clipsFor(S.today.day));
+      if (s > room) return toast(`That’s ${mmss(s)} long and you have ${mmss(room)} left. Trim it in Photos first.`);
+      upload(file, s);
+    };
+    v.src = url;
+  };
+  input.click();
+}
+async function openCamera() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return pickFile();
+  const limit = Math.min(CONFIG.MAX_CLIP_SECONDS, CONFIG.MAX_VLOG_SECONDS - total(clipsFor(S.today.day)));
+  let facing = 'environment', stream, rec, timer, began, url;
+  const video = h('video', { autoplay: true, muted: true, playsInline: true });
+  const clock = h('span', { className: 'clock' }, `0:00 / ${mmss(limit)}`);
+  const under = h('div', { className: 'under' });
+  const stopStream = () => stream?.getTracks().forEach((t) => t.stop());
+  const close = () => {
+    clearInterval(timer);
+    if (rec) { rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); }
+    stopStream(); if (url) URL.revokeObjectURL(url);
+    document.removeEventListener('visibilitychange', hidden);
+    layer.replaceChildren(); viewHome();
+  };
+  // Locking the phone or switching app ends the clip and keeps what was filmed.
+  const hidden = () => {
+    if (document.hidden) { if (rec?.state === 'recording') rec.stop(); }
+    else if (!url && rec?.state !== 'recording') live().catch(() => { toast('The camera stopped. Open it again.'); close(); });
+  };
+  async function live() {
+    stopStream();
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true,
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    video.removeAttribute('src'); video.srcObject = stream; video.muted = true; video.loop = false;
+    video.classList.toggle('flip', facing === 'user');
+    clock.textContent = `0:00 / ${mmss(limit)}`;
+    const flip = h('button', { onclick: act(async () => { facing = facing === 'user' ? 'environment' : 'user'; await live(); }) }, 'Flip');
+    const btn = h('button', { className: 'rec', 'aria-label': 'Start filming' }, h('i'));
+    btn.onclick = () => {
+      if (rec?.state === 'recording') return rec.stop();
+      const mimeType = ['video/mp4', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      const chunks = [];
+      rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 });
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = () => {
+        clearInterval(timer);
+        review(new Blob(chunks, { type: (mimeType || 'video/mp4') }), Math.min(limit, (Date.now() - began) / 1000));
+      };
+      rec.start(1000); began = Date.now();
+      btn.classList.add('on'); btn.setAttribute('aria-label', 'Stop filming'); flip.style.visibility = 'hidden';
+      timer = setInterval(() => {
+        const s = (Date.now() - began) / 1000;
+        clock.textContent = `${mmss(s)} / ${mmss(limit)}`;
+        if (s >= limit && rec.state === 'recording') rec.stop();
+      }, 200);
+    };
+    under.replaceChildren(h('div', { className: 'shoot' }, h('span'), btn, flip));
+  }
+  function review(blob, seconds) {
+    stopStream();
+    url = URL.createObjectURL(blob);
+    video.srcObject = null; video.classList.remove('flip');
+    video.src = url; video.muted = false; video.loop = true; video.play().catch(() => {});
+    clock.textContent = mmss(seconds);
+    under.replaceChildren(h('button', { className: 'main', onclick: () => { close(); upload(blob, seconds); } }, 'Use this clip'),
+      h('button', { className: 'second', onclick: act(live) }, 'Film it again'));
+  }
+  layer.replaceChildren(h('div', { className: 'full' }, video,
+    h('div', { className: 'over top' }, h('button', { onclick: () => { if (!url || confirm('Throw this clip away?')) close(); } }, 'Close'), clock), under));
+  document.addEventListener('visibilitychange', hidden);
+  try { await live(); } catch (e) {
+    close();
+    throw new Error(e.name === 'NotAllowedError' ? 'Allow the camera and microphone to film here.' : 'The camera wouldn’t open. Try Add from Photos.');
+  }
+}
+
+/* ---------- watching ---------- */
+async function openPlayer(day) {
+  const clips = await store('/links', 'POST', { group: S.group.id, day });
+  if (!clips.length) throw new Error('There’s nothing to watch yet');
+  const d = S.days.find((x) => x.day === day);
+  const open = d.posted_at || day < S.today.day, mine = d.vlogger_id === S.user.id;
+  let i = 0;
+  const video = h('video', { className: 'fit', playsInline: true, autoplay: true });
+  const next = h('video', { preload: 'auto', muted: true, playsInline: true, style: 'display:none' });
+  const segs = clips.map(() => h('i'));
+  const talk = h('div', { className: 'talk' }), faces = h('div', { className: 'emoji' });
+  const play = (n) => {
+    i = Math.max(0, Math.min(n, clips.length - 1));
+    segs.forEach((s, k) => { s.style.width = k < i ? '100%' : '0'; });
+    video.src = clips[i].url;
+    video.play().catch((e) => { if (e.name === 'NotAllowedError') toast('Tap the middle to play'); });
+    if (clips[i + 1]) next.src = clips[i + 1].url;
+  };
+  const close = () => { video.pause(); video.removeAttribute('src'); layer.replaceChildren(); refresh().catch((e) => toast(e.message)); };
+  video.onended = () => { segs[i].style.width = '100%'; if (i < clips.length - 1) play(i + 1); };
+  video.ontimeupdate = () => {
+    const len = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : clips[i].seconds;
+    if (len) segs[i].style.width = Math.min(100, video.currentTime / len * 100) + '%';
+  };
+  video.onerror = () => { if (video.getAttribute('src')) toast('This clip wouldn’t load.'); };
+
+  const drawFaces = () => faces.replaceChildren(...EMOJI.map((emoji) => {
+    const all = S.reactions.filter((r) => r.day === day && r.emoji === emoji);
+    const on = all.some((r) => r.user_id === S.user.id);
+    return h('button', { className: on ? 'mine' : '', 'aria-pressed': String(on), 'aria-label': `React ${emoji}`, onclick: act(async () => {
+      const row = { group_id: S.group.id, day, user_id: S.user.id, emoji };
+      if (on) must(await sb.from('reactions').delete().match(row)); else must(await sb.from('reactions').insert(row));
+      S.reactions = on ? S.reactions.filter((r) => !(r.day === day && r.emoji === emoji && r.user_id === S.user.id)) : [...S.reactions, row];
+      drawFaces();
+    }) }, emoji, all.length ? ` ${all.length}` : '');
+  }));
+  const loadTalk = async () => {
+    const rows = must(await sb.from('comments').select('user_id,body').eq('group_id', S.group.id).eq('day', day).order('created_at').limit(200));
+    talk.replaceChildren(...rows.map((c) => h('p', {}, h('b', {}, nameOf(c.user_id) + ' '), c.body)));
+    talk.scrollTop = talk.scrollHeight;
+  };
+
+  layer.replaceChildren(h('div', { className: 'full' }, video, next,
+    h('div', { className: 'taps' },
+      h('button', { 'aria-label': 'Previous clip', onclick: () => play(video.currentTime > 2 ? i : i - 1) }),
+      h('button', { 'aria-label': 'Play or pause', onclick: () => (video.paused ? video.play().catch(() => {}) : video.pause()) }),
+      h('button', { 'aria-label': 'Next clip', onclick: () => i < clips.length - 1 && play(i + 1) })),
+    h('div', { className: 'over' }, h('div', { className: 'segs' }, segs.map((s) => h('span', {}, s))),
+      h('div', { className: 'top' }, h('span', {}, `${nameOf(d.vlogger_id)}, ${dayName(day)}`), h('button', { onclick: close }, 'Close'))),
+    h('div', { className: 'under' }, open ? [talk, faces,
+      h('form', { className: 'say', onsubmit: act(async (e) => {
+        const input = e.target.elements.body, body = input.value.trim();
+        if (!body) return;
+        must(await sb.from('comments').insert({ group_id: S.group.id, day, user_id: S.user.id, body }));
+        input.value = ''; await loadTalk();
+      }) }, h('input', { name: 'body', placeholder: 'Say something', 'aria-label': 'Comment', maxLength: 500, autocomplete: 'off' }), h('button', {}, 'Send')),
+      mine && h('button', { onclick: act(async () => {
+        if (!confirm('Delete this vlog for everyone? This can’t be undone.')) return;
+        for (const c of clips) await store('/clip/' + c.id, 'DELETE');
+        close();
+      }) }, 'Delete this vlog')] : h('p', {}, 'Only you can see this until you post it.'))));
+  play(0);
+  if (open) { drawFaces(); loadTalk().catch((e) => toast(e.message)); }
+}
+
+/* ---------- start ---------- */
+async function start() {
+  const { session } = must(await sb.auth.getSession());
+  if (!session) return viewAuth(location.hash.includes('join') ? 'up' : 'in');
+  S.user = session.user;
+  const me = must(await sb.from('profiles').select('name').eq('id', S.user.id).maybeSingle());
+  if (!me) return viewName();
+  S.name = me.name;
+  const [m] = must(await sb.from('members').select('groups(id,name,invite_code,days_per_week)').eq('user_id', S.user.id).order('joined_at').limit(1));
+  if (!m) return viewGroup();
+  S.group = m.groups;
+  await load();
+  viewHome();
+}
+const boot = () => start().catch((e) => show(COLOURS[0],
+  h('div', { className: 'hero' }, h('h1', {}, 'Can’t connect'), h('p', { className: 'lead' }, e.message || 'Check your signal.'),
+    h('button', { className: 'main', onclick: boot }, 'Try again'))));
+
+if (/YOUR-/.test(Object.values(CONFIG).join())) {
+  show(COLOURS[0], h('div', { className: 'hero' }, h('h1', {}, 'Nearly there'),
+    h('p', { className: 'lead' }, 'Fill in the three CONFIG values at the top of index.html.')));
+} else if (!window.supabase) {
+  show(COLOURS[0], h('div', { className: 'hero' }, h('h1', {}, 'Can’t connect'),
+    h('button', { className: 'main', onclick: () => location.reload() }, 'Try again')));
+} else {
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+  boot();
+  const quiet = () => { if (!document.hidden && S.group && !layer.firstChild && !S.up) refresh().catch(() => {}); };
+  document.addEventListener('visibilitychange', quiet);
+  setInterval(quiet, 45000);
+}
+</script>
+</body>
+</html>
