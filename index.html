@@ -48,6 +48,7 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--ink); outline
 .stack { display:grid; gap:10px; }
 label { display:grid; gap:6px; font-weight:700; }
 input { width:100%; min-height:54px; border:2px solid var(--ink); border-radius:14px; background:var(--paper); padding:0 14px; }
+.masked { -webkit-text-security:disc; }
 .sheet { background:var(--paper); border-radius:26px; padding:20px; margin-top:auto; }
 .row { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; text-align:left; padding:8px 0; font-weight:600; }
 .row + .row { border-top:1px solid var(--soft); }
@@ -186,6 +187,11 @@ async function sendFile(blob, onProgress) {
 /* ---------- sign in and joining ---------- */
 function viewAuth(mode = 'up') {
   const isNew = mode === 'up';
+  // A real password box at sign-up triggers iOS's Strong Password sheet, which can lock
+  // the field in home-screen apps. So sign-up uses a text box with the letters masked.
+  const pass = h('input', { name: 'password', minLength: 8, required: true, ...(isNew
+    ? { type: 'text', className: 'masked', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: false }
+    : { type: 'password', autocomplete: 'current-password' }) });
   show(COLOURS[0],
     h('div', { className: 'hero' }, h('h1', {}, 'Your', h('br'), 'Go'),
       h('p', { className: 'lead' }, 'Three surprise days a week, one of you films it. The rest of you watch.')),
@@ -199,8 +205,10 @@ function viewAuth(mode = 'up') {
       await start();
     }) },
       h('label', {}, 'Email', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true })),
-      h('label', {}, 'Password', h('input', { name: 'password', type: 'password', minLength: 8, required: true,
-        autocomplete: isNew ? 'new-password' : 'current-password' })),
+      h('label', {}, isNew ? 'Password, 8 characters or more' : 'Password', pass),
+      isNew && h('button', { type: 'button', onclick: (e) => {
+        e.currentTarget.textContent = pass.classList.toggle('masked') ? 'Show password' : 'Hide password';
+      } }, 'Show password'),
       h('button', { className: 'main' }, isNew ? 'Create account' : 'Sign in'),
       h('button', { type: 'button', onclick: () => viewAuth(isNew ? 'in' : 'up') },
         isNew ? 'I already have an account' : 'I need an account')));
