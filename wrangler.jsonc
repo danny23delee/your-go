@@ -1,7 +1,7 @@
 {
   // Cloudflare reads this when it deploys worker.js from GitHub.
   // Everything here is safe to be public. SIGNING_SECRET is added in the dashboard instead.
-  "name": "yourgo",
+  "name": "your-go",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

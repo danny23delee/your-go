@@ -11,7 +11,7 @@ Menu names may differ slightly from what you see on screen.
 
 ## 2. Cloudflare (videos)
 1. At dash.cloudflare.com, open **R2** and create a bucket called `yourgo`. Leave public access off.
-2. Under **Workers & Pages**, select **Create application** and import this GitHub repo. Name the Worker `yourgo`,
+2. Under **Workers & Pages**, select **Create application** and import this GitHub repo. Name the Worker `your-go`,
    leave the build command empty, keep the deploy command as `npx wrangler deploy`, and deploy.
    The bucket and settings come from `wrangler.jsonc`. If your bucket isn't called `yourgo`, change `bucket_name` there first.
 3. Open the Worker, then **Settings > Variables and Secrets > Add**. Choose type **Secret**, name it `SIGNING_SECRET`,
